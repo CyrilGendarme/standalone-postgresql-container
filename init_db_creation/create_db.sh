@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Load secrets from hidden file
-source /docker-entrypoint-initdb.d/.db_secrets.env
+source /docker-entrypoint-initdb.d/.env.db_secrets
 
 # Set values pulled from environment
 DB_NAME=${POSTGRES_DB}
