@@ -12,40 +12,56 @@ else
 fi
 
 declare -a DBS=(
-  "$DB_1_NAME:$DB_1_USER:$DB_1_PASS"
-  "$DB_2_NAME:$DB_2_USER:$DB_2_PASS"
-  "$DB_3_NAME:$DB_3_USER:$DB_3_PASS"
+  "$DB_1_NAME"
+  "$DB_2_NAME"
 )
 
-for ENTRY in "${DBS[@]}"; do
-  IFS=":" read -r DB_NAME DB_USER DB_PASSWORD <<< "$ENTRY"
+declare -a CREDENTIALS=(
+  "$DB_1_USER:$DB_1_PASS"
+  "$DB_2_USER:$DB_2_PASS"
+)
 
-  # Skip if any value is empty
-  if [[ -z "$DB_NAME" || -z "$DB_USER" || -z "$DB_PASSWORD" ]]; then
-    echo "[WARN] Skipping empty or incomplete entry: '$ENTRY'"
+# Optional sanity check
+if [[ ${#DBS[@]} -ne ${#CREDENTIALS[@]} ]]; then
+  echo "[ERROR] Number of databases and credentials do not match."
+  exit 1
+fi
+
+# Step 1: Create databases if missing
+for DB_NAME in "${DBS[@]}"; do
+  if [[ -z "$DB_NAME" ]]; then
+    echo "[WARN] Empty database name found. Skipping."
     continue
   fi
 
-  echo "[INFO] Processing database: $DB_NAME and user: $DB_USER"
-
-  # Check if user exists
-  USER_EXISTS=$(psql -U "$POSTGRES_USER" -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'")
-
-  if [[ "$USER_EXISTS" == "1" ]]; then
-    echo "[INFO] User $DB_USER exists. Updating password."
-    psql -U "$POSTGRES_USER" -c "ALTER USER $DB_USER WITH PASSWORD '$DB_PASSWORD';"
-  else
-    echo "[INFO] Creating user $DB_USER."
-    psql -U "$POSTGRES_USER" -c "CREATE USER $DB_USER WITH PASSWORD '$DB_PASSWORD';"
-  fi
-
-  # Check if database exists
   DB_EXISTS=$(psql -U "$POSTGRES_USER" -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'")
-
   if [[ "$DB_EXISTS" == "1" ]]; then
     echo "[INFO] Database $DB_NAME already exists. Skipping creation."
   else
-    echo "[INFO] Creating database $DB_NAME owned by $DB_USER."
-    psql -U "$POSTGRES_USER" -c "CREATE DATABASE $DB_NAME OWNER $DB_USER;"
+    echo "[INFO] Creating database $DB_NAME."
+    psql -U "$POSTGRES_USER" -c "CREATE DATABASE $DB_NAME;"
   fi
+done
+
+# Step 2: Create or update users and assign ownerships
+for i in "${!CREDENTIALS[@]}"; do
+  IFS=":" read -r DB_USER DB_PASS <<< "${CREDENTIALS[$i]}"
+  DB_NAME="${DBS[$i]}"
+
+  if [[ -z "$DB_USER" || -z "$DB_PASS" ]]; then
+    echo "[WARN] Incomplete credentials for database $DB_NAME. Skipping user setup."
+    continue
+  fi
+
+  USER_EXISTS=$(psql -U "$POSTGRES_USER" -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'")
+  if [[ "$USER_EXISTS" == "1" ]]; then
+    echo "[INFO] User $DB_USER exists. Updating password."
+    psql -U "$POSTGRES_USER" -c "ALTER USER $DB_USER WITH PASSWORD '$DB_PASS';"
+  else
+    echo "[INFO] Creating user $DB_USER."
+    psql -U "$POSTGRES_USER" -c "CREATE USER $DB_USER WITH PASSWORD '$DB_PASS';"
+  fi
+
+  echo "[INFO] Setting owner of database $DB_NAME to $DB_USER."
+  psql -U "$POSTGRES_USER" -c "ALTER DATABASE $DB_NAME OWNER TO $DB_USER;"
 done
