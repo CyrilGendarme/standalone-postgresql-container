@@ -11,6 +11,7 @@ until pg_isready -U "$POSTGRES_USER"; do
 done
 
 # Run your DB/user creation/fix script
+/docker-entrypoint-initdb.d/empty_dbs.sh
 /docker-entrypoint-initdb.d/create_multiple_dbs.sh
 
 # Wait for the Postgres server process to finish (keep container alive)
