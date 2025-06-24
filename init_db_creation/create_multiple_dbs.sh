@@ -11,15 +11,30 @@ else
   exit 1
 fi
 
-declare -a DBS=(
-  "$DB_1_NAME"
-  "$DB_2_NAME"
-)
+# Dynamically gather DB_* environment variables
+declare -a DBS=()
+declare -a CREDENTIALS=()
 
-declare -a CREDENTIALS=(
-  "$DB_1_USER:$DB_1_PASS"
-  "$DB_2_USER:$DB_2_PASS"
-)
+# Get all DB_NAME_X variables
+for VAR in $(compgen -v | grep -E '^DB_NAME_[0-9]+$'); do
+  IDX="${VAR##*_}"  # Extract the number, e.g., from DB_NAME_2 get "2"
+  DB_NAME="${!VAR}"
+
+  DB_USER_VAR="DB_USER_$IDX"
+  DB_PASS_VAR="DB_PASS_$IDX"
+
+  DB_USER="${!DB_USER_VAR:-}"
+  DB_PASS="${!DB_PASS_VAR:-}"
+
+  if [[ -n "$DB_NAME" ]]; then
+    DBS+=("$DB_NAME")
+    if [[ -n "$DB_USER" && -n "$DB_PASS" ]]; then
+      CREDENTIALS+=("$DB_USER:$DB_PASS")
+    else
+      CREDENTIALS+=(":")  # Keep index alignment; warn later if incomplete
+    fi
+  fi
+done
 
 # Optional sanity check
 if [[ ${#DBS[@]} -ne ${#CREDENTIALS[@]} ]]; then
