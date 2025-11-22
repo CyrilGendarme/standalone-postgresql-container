@@ -12,6 +12,7 @@ done
 
 # # Use to clean the databases (mostly used during development)
 # /docker-entrypoint-initdb.d/empty_dbs.sh 
+/docker-entrypoint-initdb.d/truncate_db_tables.sh
 
 # Run your DB/user creation/fix script
 /docker-entrypoint-initdb.d/create_multiple_dbs.sh
