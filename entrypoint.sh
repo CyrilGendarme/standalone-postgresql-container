@@ -15,7 +15,7 @@ done
 
 # # Use to clean the databases (mostly used during development)
 # /docker-entrypoint-initdb.d/empty_dbs.sh 
-/docker-entrypoint-initdb.d/truncate_db_tables.sh
+# /docker-entrypoint-initdb.d/truncate_db_tables.sh
 
 # Wait for the Postgres server process to finish (keep container alive)
 wait

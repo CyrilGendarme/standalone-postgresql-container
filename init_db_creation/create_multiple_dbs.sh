@@ -79,4 +79,8 @@ for i in "${!CREDENTIALS[@]}"; do
 
   echo "[INFO] Setting owner of database $DB_NAME to $DB_USER."
   psql -U "$POSTGRES_USER" -c "ALTER DATABASE $DB_NAME OWNER TO $DB_USER;"
+
+  # Grant privileges on public schema so migrations can run
+  echo "[INFO] Granting privileges on public schema to $DB_USER in $DB_NAME."
+  psql -U "$POSTGRES_USER" -d "$DB_NAME" -c "GRANT ALL PRIVILEGES ON SCHEMA public TO $DB_USER;"
 done
