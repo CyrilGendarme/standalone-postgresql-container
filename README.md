@@ -1,5 +1,10 @@
 # Install
 
+## Make all files executable
+```bash
+chmod +x ./entrypoint.sh
+chmod +x ./init_db_creation/*.sh
+
 ## Ensure network vps_microservices declared as external is created-
 
 ```bash
@@ -32,8 +37,8 @@ For DBs creation script to be run (copied and located at "/docker-entrypoint-ini
 Therefore, we should run :
 
 ```bash
-# docker-compose down -v
-docker-compose up --build
+# docker compose down -v
+docker compose up --build
 ```
 
 ## If clean install required

@@ -16,6 +16,9 @@ else
   exit 1
 fi
 
+# psql connects to a DB named after the user by default; use the always-present maintenance DB
+export PGDATABASE=postgres
+
 # Dynamically gather DB_* environment variables
 declare -a DBS=()
 declare -a CREDENTIALS=()

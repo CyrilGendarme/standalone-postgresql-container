@@ -3,11 +3,13 @@ services:
     image: postgres:16
     container_name: postgres
     restart: unless-stopped
+    env_file:
+      - ./init_db_creation/.env.db_secrets
     volumes:
       - ./entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
       - ./init_db_creation/create_multiple_dbs.sh:/docker-entrypoint-initdb.d/create_multiple_dbs.sh:ro
-      - ./init_db_creation/empty_dbs.sh:/docker-entrypoint-initdb.d/empty_dbs.sh:ro
-      - ./init_db_creation/truncate_db_tables.sh:/docker-entrypoint-initdb.d/truncate_db_tables.sh:ro
+      - ./init_db_creation/empty_dbs.sh:/usr/local/bin/db-scripts/empty_dbs.sh:ro
+      - ./init_db_creation/truncate_db_tables.sh:/usr/local/bin/db-scripts/truncate_db_tables.sh:ro
       - ./init_db_creation/.env.db_secrets:/docker-entrypoint-initdb.d/.env.db_secrets:ro
       - pg_data:/var/lib/postgresql/data
     entrypoint: ["/usr/local/bin/entrypoint.sh"]
