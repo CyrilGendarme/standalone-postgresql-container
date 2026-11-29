@@ -1,9 +1,7 @@
 # .github/workflows/deploy.yml
 #
-# Automatic deployment on every push to the deployed branch: the backend server (the one of the
-# backend proxy, flask-react-template) pulls this repository and runs docker compose up, through
-# SSH with the key restricted to flask-react-template/infra/deploy/deploy_dispatch.sh.
-# Setup (secrets, key): flask-react-template/deployment_instructions.md, "Automatic deployment".
+# On every push to main, deploys this repository where the app's deploy config puts it
+# (flask-react-template: infra/deploy/deploy.config.yml, deployment_instructions.md).
 
 name: Deploy
 
@@ -17,19 +15,8 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-    concurrency: deploy-standalone-postgresql-container
-    steps:
-      - name: Deploy on the backend server
-        env:
-          SSH_KEY: ${{ secrets.BACKEND_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.BACKEND_KNOWN_HOSTS }}
-          TARGET: ${{ secrets.BACKEND_SSH_USER }}@${{ secrets.BACKEND_HOST }}
-        run: |
-          set -euo pipefail
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # The key's forced command runs deploy_dispatch.sh: "<project> <commit>"
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes \
-            "$TARGET" "standalone-postgresql-container ${{ github.sha }}"
+    uses: CyrilGendarme/flask-react-template/.github/workflows/deploy-via-vps.yml@main
+    with:
+      repository: standalone-postgresql-container
+    secrets:
+      VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
