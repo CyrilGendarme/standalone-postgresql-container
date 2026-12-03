@@ -1,7 +1,6 @@
 # .github/workflows/deploy.yml
 #
-# On every push to main, deploys this repository where the app's deploy config puts it
-# (flask-react-template: infra/deploy/deploy.config.yml, deployment_instructions.md).
+# On every push to main, ask the VPS deploy hub to deploy this repository.
 
 name: Deploy
 
@@ -13,10 +12,27 @@ on:
 permissions:
   contents: read
 
+env:
+  VPS_HOST: 45.133.178.147
+  VPS_USER: deploy
+  VPS_KNOWN_HOSTS: "45.133.178.147 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxX2cJBKb2MUS9sbdhNjqKl8CEd+2TZd+S7hWFetJr0"
+
 jobs:
   deploy:
-    uses: CyrilGendarme/flask-react-template/.github/workflows/deploy-via-vps.yml@main
-    with:
-      repository: standalone-postgresql-container
-    secrets:
-      VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+    runs-on: ubuntu-latest
+    concurrency: deploy-standalone-postgresql-container
+    timeout-minutes: 45
+    steps:
+      - name: Deploy standalone-postgresql-container
+        env:
+          SSH_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            -o ServerAliveInterval=30 "$VPS_USER@$VPS_HOST" \
+            "standalone-postgresql-container $COMMIT"
