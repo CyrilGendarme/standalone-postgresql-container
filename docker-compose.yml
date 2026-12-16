@@ -13,6 +13,17 @@ services:
       - ./init_db_creation/.env.db_secrets:/docker-entrypoint-initdb.d/.env.db_secrets:ro
       - pg_data:/var/lib/postgresql/data
     entrypoint: ["/usr/local/bin/entrypoint.sh"]
+    # Time given to Postgres to shut down cleanly on `docker stop` (SIGTERM, forwarded by
+    # entrypoint.sh) before it is killed
+    stop_grace_period: 60s
+    # Healthy once the server accepts connections over TCP (not the init's socket-only server).
+    # Other stacks can wait for it: `docker inspect -f '{{.State.Health.Status}}' postgres`
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     ports:
       - "127.0.0.1:5432:5432" # Only exposed for dev. In production, only services/containers sharing the network should access the DBs.
     networks:

@@ -1,6 +1,7 @@
 # .github/workflows/deploy.yml
 #
-# On every push to main, ask the VPS deploy hub to deploy this repository.
+# On every push to main, once the tests pass (test.yml), ask the VPS deploy hub to deploy this
+# repository.
 
 name: Deploy
 
@@ -18,7 +19,11 @@ env:
   VPS_KNOWN_HOSTS: "45.133.178.147 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxX2cJBKb2MUS9sbdhNjqKl8CEd+2TZd+S7hWFetJr0"
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     concurrency: deploy-standalone-postgresql-container
     timeout-minutes: 45

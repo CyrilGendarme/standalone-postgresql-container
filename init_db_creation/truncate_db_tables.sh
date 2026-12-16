@@ -10,6 +10,7 @@ echo "[INFO] Starting DB table cleanup script..."
 SECRETS_FILE="/docker-entrypoint-initdb.d/.env.db_secrets"
 if [[ -f "$SECRETS_FILE" ]]; then
   echo "[INFO] Loading secrets from $SECRETS_FILE..."
+  # shellcheck source=/dev/null
   source "$SECRETS_FILE"
 else
   echo "[ERROR] Secrets file not found: $SECRETS_FILE"

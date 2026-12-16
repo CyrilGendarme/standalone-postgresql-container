@@ -1,0 +1,110 @@
+# .github/workflows/test.yml
+#
+# Lints the scripts, then boots the real container and checks what matters: the databases and
+# users of .env.db_secrets are created, the healthcheck turns healthy, a restart is idempotent and
+# `docker stop` shuts Postgres down cleanly (no crash recovery at the next start).
+# Run on pull requests, and before every deployment (deploy.yml needs it).
+
+name: Test
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck -S warning entrypoint.sh init_db_creation/*.sh
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test secrets and network
+        run: |
+          cat > init_db_creation/.env.db_secrets <<'SECRETS'
+          POSTGRES_USER=ci_admin
+          POSTGRES_PASSWORD=ci_admin_pass
+          POSTGRES_DB=postgres
+          DB_NAME_1=app_db
+          DB_USER_1=app_user
+          DB_PASS_1=app_pass
+          DB_NAME_2=engine_db
+          DB_USER_2=engine_user
+          DB_PASS_2=engine_pass
+          SECRETS
+          docker network create vps_microservices
+
+      - name: Start
+        run: docker compose up -d
+
+      - name: Wait until healthy
+        run: |
+          for _ in $(seq 1 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' postgres)
+            echo "health: $status"
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Databases and users created
+        run: |
+          # The DB script runs right after the server is ready: give it a few seconds
+          for _ in $(seq 1 30); do
+            docker exec -e PGPASSWORD=app_pass postgres \
+              psql -h 127.0.0.1 -U app_user -d app_db -tAc 'select 1' 2>/dev/null && break
+            sleep 1
+          done
+          for pair in app_user:app_pass:app_db engine_user:engine_pass:engine_db; do
+            IFS=: read -r user pass db <<< "$pair"
+            owner=$(docker exec -e PGPASSWORD="$pass" postgres \
+              psql -h 127.0.0.1 -U "$user" -d "$db" -tAc \
+              "select pg_get_userbyid(datdba) from pg_database where datname = current_database()")
+            echo "$db owned by $owner"
+            [ "$owner" = "$user" ]
+            # The user can create tables in public (migrations)
+            docker exec -e PGPASSWORD="$pass" postgres \
+              psql -h 127.0.0.1 -U "$user" -d "$db" -v ON_ERROR_STOP=1 -c 'create table ci_probe(id int); drop table ci_probe;'
+          done
+
+      - name: Clean shutdown on docker stop
+        run: |
+          start=$(date +%s)
+          docker compose stop
+          echo "stopped in $(( $(date +%s) - start ))s"
+          docker compose logs db | tail -20
+          [ "$(docker inspect -f '{{.State.ExitCode}}' postgres)" = 0 ]
+          grep -q 'database system is shut down' <<< "$(docker compose logs db)"
+
+      - name: Restart is idempotent, no crash recovery
+        run: |
+          docker compose start
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ] && break
+            sleep 2
+          done
+          sleep 5
+          docker compose logs db | tail -30
+          if docker compose logs db | grep -E 'was interrupted|automatic recovery in progress|\[ERROR\]'; then
+            exit 1
+          fi
+          docker exec -e PGPASSWORD=app_pass postgres psql -h 127.0.0.1 -U app_user -d app_db -tAc 'select 1'
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
