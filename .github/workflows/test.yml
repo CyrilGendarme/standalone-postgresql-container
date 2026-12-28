@@ -78,6 +78,12 @@ jobs:
               psql -h 127.0.0.1 -U "$user" -d "$db" -v ON_ERROR_STOP=1 -c 'create table ci_probe(id int); drop table ci_probe;'
           done
 
+          # A user reaches its own database only
+          if docker exec -e PGPASSWORD=app_pass postgres \
+            psql -h 127.0.0.1 -U app_user -d engine_db -tAc 'select 1' 2>/dev/null; then
+            echo "app_user reaches engine_db"; exit 1
+          fi
+
       - name: Clean shutdown on docker stop
         run: |
           start=$(date +%s)

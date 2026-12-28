@@ -86,4 +86,9 @@ for i in "${!CREDENTIALS[@]}"; do
   # Grant privileges on public schema so migrations can run
   echo "[INFO] Granting privileges on public schema to $DB_USER in $DB_NAME."
   psql -U "$POSTGRES_USER" -d "$DB_NAME" -c "GRANT ALL PRIVILEGES ON SCHEMA public TO $DB_USER;"
+
+  # Postgres lets every user connect to every database by default: only the owner here, and the
+  # users given the right by name (e.g. the engine's engine_worker, scripts/create_worker_db_role.sql)
+  echo "[INFO] Connections to $DB_NAME limited to its own users."
+  psql -U "$POSTGRES_USER" -c "REVOKE CONNECT, TEMPORARY ON DATABASE $DB_NAME FROM PUBLIC;"
 done
